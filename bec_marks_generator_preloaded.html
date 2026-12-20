@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>BEC Marks & Result Generator (2026–27)</title>
+<style>
+  :root {
+    --navy:#1B365D; --slate:#2C5282; --bg:#F4F6F9; --card:#FFFFFF;
+    --border:#CBD5E1; --text:#1A202C; --muted:#64748B;
+    --red-bg:#FEE2E2; --red-text:#991B1B; --green-bg:#DCFCE7; --green-text:#166534;
+  }
+  *{box-sizing:border-box;font-family:'Segoe UI',Calibri,Arial,sans-serif;}
+  body{margin:0;padding:16px;background:var(--bg);color:var(--text);}
+  .header{background:var(--navy);color:#fff;padding:16px 20px;border-radius:8px;margin-bottom:14px;text-align:center;}
+  .header h1{margin:0 0 4px;font-size:20px;}
+  .header p{margin:2px 0;font-size:13px;opacity:0.92;}
+  .controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:var(--card);padding:12px 16px;border-radius:8px;border:1px solid var(--border);margin-bottom:14px;}
+  .controls label{font-size:13px;font-weight:600;color:var(--navy);}
+  select,button{padding:7px 12px;border-radius:6px;border:1px solid var(--border);font-size:13px;cursor:pointer;}
+  select{background:#fff;color:var(--text);font-weight:600;}
+  .btn-primary{background:var(--navy);color:#fff;border:none;font-weight:600;}
+  .btn-primary:hover{background:var(--slate);}
+  .btn-secondary{background:#EDF2F7;color:var(--navy);font-weight:600;}
+  .btn-danger{background:#FEE2E2;color:#991B1B;border:1px solid #FCA5A5;font-weight:600;}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px;}
+  .stat-card{background:var(--card);padding:12px;border-radius:8px;border:1px solid var(--border);text-align:center;}
+  .stat-card .lbl{font-size:11px;color:var(--muted);text-transform:uppercase;font-weight:700;}
+  .stat-card .val{font-size:20px;font-weight:700;color:var(--navy);margin-top:4px;}
+  .stat-card.warn .val{color:var(--red-text);}
+  .meta-bar{background:#F8FAFC;border:1px solid var(--border);border-radius:6px;padding:10px 14px;margin-bottom:10px;font-size:12.5px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;}
+  .table-wrap{background:var(--card);border-radius:8px;border:1px solid var(--border);overflow-x:auto;max-height:600px;overflow-y:auto;}
+  table{width:100%;border-collapse:collapse;font-size:12px;}
+  th,td{border:1px solid #CBD5E1;padding:5px 6px;text-align:center;}
+  th{background:var(--navy);color:#fff;position:sticky;top:0;z-index:2;font-weight:600;}
+  td.name-col{text-align:left;}
+  td input{width:100%;border:1px solid transparent;background:transparent;padding:3px 4px;font-size:12px;text-align:center;border-radius:3px;}
+  td.name-col input{text-align:left;}
+  td input:focus{border-color:var(--slate);background:#fff;outline:none;}
+  tr:nth-child(even){background:#F8FAFC;}
+  .calc-cell{background:#EDF2F7;font-weight:600;}
+  .total-cell{background:#E2E8F0;font-weight:700;color:var(--navy);}
+  .low-mark{background:var(--red-bg)!important;color:var(--red-text)!important;}
+  .pass-badge{background:var(--green-bg);color:var(--green-text);padding:2px 6px;border-radius:4px;font-size:11px;font-weight:700;}
+  .fail-badge{background:var(--red-bg);color:var(--red-text);padding:2px 6px;border-radius:4px;font-size:11px;font-weight:700;}
+  .sig-line{display:none;margin-top:28px;text-align:right;font-weight:700;font-size:13px;color:var(--navy);}
+  @media print{
+    body{background:#fff;padding:0;}
+    .controls,.stats{display:none!important;}
+    .table-wrap{max-height:none;overflow:visible;border:none;}
+    th{position:static;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+    .calc-cell,.total-cell,.low-mark{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+    .sig-line{display:block;}
+    td input{border:none!important;padding:1px;}
+  }
+</style>
+</head>
+<body>
+<div class="header">
+  <h1>BASAVESHWAR ENGINEERING COLLEGE (AUTONOMOUS), BAGALKOTE</h1>
+  <p>CIE &amp; Assignment Marks / Result Generator — Academic Year 2026–27</p>
+  <p><strong>Faculty:</strong> Dr. Abhilash L. Nandeppanavar</p>
+</div>
+<div class="controls">
+  <label for="courseSel">Course:</label>
+  <select id="courseSel" onchange="onCourseChange()">
+    <option value="1BMAM301C">1BMAM301C — Mathematics for Mechanical Engg. (ME, AU, IP)</option>
+    <option value="1BMAS301C">1BMAS301C — Mathematics for Computer Science Stream (CSE)</option>
+  </select>
+  <label for="divSel">Division:</label>
+  <select id="divSel" onchange="loadDivision()"></select>
+  <button class="btn-primary" onclick="exportCSV()">⬇ Export CSV (Excel)</button>
+  <button class="btn-secondary" onclick="window.print()">🖨 Print / Save PDF</button>
+  <button class="btn-danger" onclick="clearDivisionMarks()">Clear Marks</button>
+</div>
+<div class="stats">
+  <div class="stat-card"><div class="lbl">Enrolled Students</div><div class="val" id="stEnrolled">0</div></div>
+  <div class="stat-card"><div class="lbl">Marks Entered</div><div class="val" id="stEntered">0</div></div>
+  <div class="stat-card"><div class="lbl">Class Avg (/50)</div><div class="val" id="stAvg">—</div></div>
+  <div class="stat-card"><div class="lbl">Highest (/50)</div><div class="val" id="stMax">—</div></div>
+  <div class="stat-card warn"><div class="lbl">Below 20 (/50)</div><div class="val" id="stLow">0</div></div>
+</div>
+<div class="meta-bar" id="metaBar"></div>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th style="width:45px;">Sl.<br>No.</th>
+        <th style="width:220px;">Name of the Student</th>
+        <th style="width:110px;">USN No.</th>
+        <th style="width:72px;">CIE 1<br>(/40)</th>
+        <th style="width:72px;">CIE 2<br>(/40)</th>
+        <th style="width:68px;">CIE 1<br>(/20)</th>
+        <th style="width:68px;">CIE 2<br>(/20)</th>
+        <th style="width:78px;">CIE Total<br>(/40)</th>
+        <th style="width:78px;">Assign.<br>(/10)</th>
+        <th style="width:82px;">TOTAL<br>(/50)</th>
+        <th style="width:75px;">Status</th>
+      </tr>
+    </thead>
+    <tbody id="tbody"></tbody>
+  </table>
+</div>
+<div class="sig-line">Faculty Signature (Dr. Abhilash L. Nandeppanavar): ____________________________</div>
+<script>
+const PRELOADED = {
+  "1BMAM301C": {
+    "A": [
+      ["1","AMIT S CHANDAVARI","2BA24ME009"],["2","AYAAN SIDDIQ RAMDURG","2BA24ME014"],["3","MALLIKARJUN KUMARESH NILUGALL","2BA24ME037"],
+      ["4","SUDEEP BHEEMAPPA LAMANI","2BA24ME088"],["5","ABHISHEK POOJERI","2BA25ME005"],["6","ADARSH SWAMY","2BA25ME007"],
+      ["7","ADITYA S MATTI","2BA25ME008"],["8","AKASH BABA HOSAMANI","2BA25ME009"],["9","AKASH JOTEPPANAVAR","2BA25ME011"],
+      ["10","AMAANULLA SIKANDARALI MANIYAR","2BA25ME012"],["11","AMOGH M MANAGOLI","2BA25ME013"],["12","APPAJI DASAR","2BA25ME015"],
+      ["13","ARIHANT ASHOK PARAMAJE","2BA25ME017"],["14","ARYAN VIJAY MAGADUM","2BA25ME018"],["15","AYAN S BAIGAMPALLI","2BA25ME019"],
+      ["16","CHETAN KANAKAPPA HULLANNAVAR","2BA25ME021"],["17","DEEPAK S SUTAGUNDAR","2BA25ME024"],["18","GANGADHAR BASAVRAJ SINDHUR","2BA25ME025"],
+      ["19","GOUTAM KUMAR DODAMANI","2BA25ME028"],["20","GOUTAMI ANAND KAMBAR","2BA25ME029"],["21","HANUMANTH SHARNAPPA ARDHAROTTI","2BA25ME030"],
+      ["22","JEEVAN HOSUR","2BA25ME032"],["23","JEEVAN SHARANAPPA SANKANOOR","2BA25ME033"],["24","LAXMIKANTHA GADAD","2BA25ME034"],
+      ["25","MANJUNATH BHANGI","2BA25ME036"],["26","MANJUNATH S HONNANNAVAR","2BA25ME038"],["27","MARUTI MALLIKERI","2BA25ME040"],
+      ["28","MD KAMRAN","2BA25ME041"],["29","NIKHIL RUDRAYYA HIREMATH","2BA25ME042"],["30","NIVEDITA VEERESH UMARANI","2BA25ME044"],
+      ["31","OMKAR SAMBHAJI MORE","2BA25ME045"],["32","OMKAR SANGAMESH BEVOOR","2BA25ME046"],["33","PARTH MURALIDHAR PATIL","2BA25ME047"],
+      ["34","PRADYUMNA SONAVANE","2BA25ME049"],["35","PRAJAKTA R SHARDUL","2BA25ME050"],["36","PRASHANT VITHAL HALAKI","2BA25ME053"],
+      ["37","PREMKUMAR MALAPPA GIRIGOUDAR","2BA25ME054"],["38","RAHUL DURE","2BA25ME055"],["39","SACHIN LAXMAN ATHANI","2BA25ME057"],
+      ["40","SADHANA GANGADHAR MADDANI","2BA25ME058"],["41","SAHEBGOUDA","2BA25ME059"],["42","SANDEEP CHANDAKAVATE","2BA25ME060"],
+      ["43","SIDDALING","2BA23ME057"],["44","NAVEENKUMAR R M","2BA23ME031"],["45","CHETAN IRAPPA KAPALI","2BA24ME020"],
+      ["44","RAKESH BHIMAPPA GUNDAGER","2BA24ME063"],["45","RAVIKANT SURESH GANAGA","2BA24ME066"],["46","ABISHEK BILAGI","2BA25ME001"],
+      ["47","ABHISHEK NAGALINGA BADIGER","2BA25ME004"],["48","ABHISHEK UMESH VALASANG","2BA25ME006"],["49","D SRINIVASA GOURAV","2BA25ME022"],
+      ["50","DARSHAN N. PADATAPPANAVAR","2BA25ME023"],["51","GAVISIDDAPPA HALLAD","2BA25ME026"],["52","GODACHESH YAVAGAL","2BA25ME027"],
+      ["53","HARISH","2BA25ME031"],["54","PRAJWAL D TUMMARAMATTI","2BA25ME051"],["55","ABHISHEK HESARUR","2BA25ME002"],
+      ["56","AKASH TALAWAR","2BA25ME010"],["57","MANOHAR V. CHAVARI","2BA25ME039"],["58","PRAKASH AWATI","2BA25ME052"]
+    ],
+    "B": [
+      ["1","SANDEEP KOLLARI","2BA25ME061"],["2","SHAHID NURALI TAHASHILDAR","2BA25ME063"],["3","SHRAVAN VITTHAL KOTI","2BA25ME065"],
+      ["4","SHREEDHAR MAHANTESH HANDIGUND","2BA25ME066"],["5","SHRINIDHI VIJAYAKUMAR GHANTI","2BA25ME067"],["6","SHRISHAIL MALLANAGOUDA MARAGOUDAR","2BA25ME069"],
+      ["7","SHUBHAM METRE","2BA25ME072"],["8","SIDDAROODH NAGANUR","2BA25ME074"],["9","SOMANATH VISHWANATH SINDAGI","2BA25ME077"],
+      ["10","SUDEEP VASANT KHADAKABAVI","2BA25ME078"],["11","VINAYAK S RUKUMPUR","2BA25ME084"],["12","ABDULBASIT BEPARI","2026010370"],
+      ["13","Abhilash C N","2026010956"],["14","AKASH BASAVARAJ GOTUR","2026010917"],["15","BASAVARAJ MAHANTESH BALEKUNDARAGI","2026010931"],
+      ["16","BHAGYASHREE YALLAPPA CHINCHALI","2026010995"],["17","BHARAT RAVINDRA GANESHAWADI","2026010987"],["18","Ekanath Jagadish Chavan","2026011040"],
+      ["19","GANESH BHIMAPPA VADDAR","2026010870"],["20","GANESHA GURAPPA KUMBARA","2026011012"],["21","GIRISH CHIDANAND MOPAGAR","2026010926"],
+      ["22","GOURISHANKAR ARAVIND DOLLI","2026010906"],["23","HANAMANT RAGHAVENDRA SHIRUR","2026010957"],["24","HARISH","2026011014"],
+      ["25","IRANNA BASAPPA BALIKAI","2026011005"],["26","KARTIK BAILAPPA HALEMANI","2026011017"],["27","MALLIKARJUN ANGADI","2026010933"],
+      ["28","PRADEEP G KARNE","2026010868"],["29","PRAJWAL PATTAR","2026010359"],["30","RAVI SOMANING DABADE","2026010330"],
+      ["31","Samiulla Kerur","2026010886"],["32","SANDEEP ANIL GAJARE","2026010394"],["33","SHANTKUMAR","2026010937"],
+      ["34","SHARANABASU TIPPANNA GANGASHETTI","2026010353"],["35","SHARANU","2026010938"],["36","SHASHIKUMAR","2026010925"],
+      ["37","SHIVANAND HUDED","2026010895"],["38","SHIVUKUMAR PRAKASH SHETAGAR","2026011041"],["39","SINCHANA H J","2026010910"],
+      ["40","SRUJAN S BAGALKOTI","2026010884"],["41","SUNIL ILAKAL","2026010393"],["42","SWATI MALAKANAWAR","2026010391"],
+      ["43","TRUPTI CHICKSANSHI","2026010365"],["44","V ARUNKUMAR","2026010392"],["45","VEERESH KUMBAR","2026010395"],
+      ["46","Venkatesh Vijayakant Junja","2026011030"],["47","SHILPA PRABHU MARADI","2BA25ME064"],["48","SOMANATH R HOOLAGERI","2BA25ME076"],
+      ["49","SUNIL TOPANNA NAIK","2BA25ME079"],["50","VINAY J. MIRAJAKAR","2BA25ME083"],["51","VISHAL B MANAKAR","2BA25ME086"],
+      ["52","SRINIVAS SALUNKE","2BA25ME068"]
+    ]
+  },
+  "1BMAS301C": {
+    "A": [
+      ["1","ABDULMUEEZ S SANI","2BA25CS001"],["2","ABHISHEK ALLAPPA HALLUR","2BA25CS002"],["3","ABHISHEK BASAVARAJ ALAGUNDI","2BA25CS003"],
+      ["4","ADARSH CHANDRASHEKHAR SHETTAR","2BA25CS004"],["5","ADITHYA Y HUCHARADDI","2BA25CS005"],["6","ADITI MALLIKARJUN GUMGOL","2BA25CS006"],
+      ["7","ADITYA D YAVAGAL","2BA25CS007"],["8","ADITYA RAMESH SHEDABAL","2BA25CS008"],["9","AISHWARYA APPU RATHOD","2BA25CS009"],
+      ["10","AISHWARYA BIRADAR","2BA25CS010"],["11","AISHWARYA SOLAPUR","2BA25CS011"],["12","AISHWARYA YELABURGI","2BA25CS012"],
+      ["13","AKASH NAGAPPA MALOJI","2BA25CS013"],["14","AKASH TANAJI CHORAGE","2BA25CS014"],["15","AKSHATA KUMBAR","2BA25CS015"],
+      ["16","AKSHATA S GURLAHOSUR","2BA25CS016"],["17","AKSHATA SOMASHEKHAR CHHABBI","2BA25CS017"],["18","AMRUTA CHANDRASHEKHAR PATIL","2BA25CS018"],
+      ["19","AMRUTA TUKARAM UPPAR","2BA25CS019"],["20","ANAND DODAMANI","2BA25CS020"],["21","ANITA MADARI","2BA25CS023"],
+      ["22","ANMOL ADARSH ATHANI","2BA25CS024"],["23","ANUPAMA ALILAVAD","2BA25CS025"],["24","ANUSHKA","2BA25CS026"],
+      ["25","ARFHA M NADAF","2BA25CS027"],["26","ASHIKA S HUBBALLI","2BA25CS028"],["27","BALAMMA GEJJI","2BA25CS029"],
+      ["28","BANASHREE IRANNAGOUD PATIL","2BA25CS030"],["29","BASAVANTRAY BANDUSAB BAKE","2BA25CS031"],["30","BHAGYA MOHANAGOUDA PATIL","2BA25CS033"],
+      ["31","BHSAGYASHREE","2BA25CS034"],["32","BHAGYASHREE BHIMAPPA NIDAGUNDI","2BA25CS035"],["33","BHAGYASHREE RAMU CHAVAN","2BA25CS036"],
+      ["34","BHAVANA DNYANESHWAR KALE","2BA25CS037"],["35","BHAVANI","2BA25CS038"],["36","BHOOMIKA MULIMANI","2BA25CS039"],
+      ["37","BHOOMIKA RAVINDRA YADAWAD","2BA25CS040"],["38","BHUVI BEVOOR","2BA25CS041"],["39","CHAITRA","2BA25CS042"],
+      ["40","CHAITRA BASAVARAJ MUDAKAVI","2BA25CS043"],["41","Chaitra m sajjan","2BA25CS044"],["42","CHAITRA MASALI","2BA25CS045"],
+      ["43","CHANDANA","2BA25CS046"],["44","CHINAMAYI RAMANAGOUDA PATIL","2BA25CS048"],["45","CHINMAYI BASAVARAJ CHITTAWADAGI","2BA25CS047"],
+      ["46","DASTAGEERSAB MAKTUMSAB IMAMBHAI","2BA25CS050"],["47","DEEKSHA B TIRLAPUR","2BA25CS051"],["48","DEEPA MARUTI KALAMADI","2BA25CS052"],
+      ["49","DEVINDRA RAMESH WALIKAR","2BA25CS053"],["50","DEVRAJ","2BA25CS054"],["51","DHANASHREE A SHINDE","2BA25CS055"],
+      ["52","DISHA SATISH SULAKHE","2BA25CS057"],["53","DIVYA JADHAV","2BA25CS058"],["54","DIYA MANJUNATH BYAHATTI","2BA25CS059"],
+      ["55","GEETA KAMATAGI","2BA25CS060"],["56","GOURISHANKAR VEERABHADRAPPA KATAGER","2BA25CS061"],["57","GUNDURAJ A KALABURGI","2BA25CS062"],
+      ["58","HAFSA ABDULHABIB BALIKAI","2BA25CS063"],["59","ISHWARI MADIVALAPPA AWATI","2BA25CS066"],["60","ISHWARI SABU TALAWAR","2BA25CS067"],
+      ["61","JAIDEV S JIGAJINNI","2BA25CS068"]
+    ],
+    "B": [
+      ["1","JYOTI JAGADEESHA KATARAKI","2BA25CS069"],["2","KADIRI SRILEKHA","2BA25CS070"],["3","KASHINATH","2BA25CS071"],
+      ["4","KEERTI MAHAVEER TAMADADDI","2BA25CS072"],["5","KHUSHI PATIL","2BA25CS073"],["6","KRUTIKA JAGADEESH HIREMATH","2BA25CS075"],
+      ["7","KRUTIKA KRISHNAJI ZINGADE","2BA25CS076"],["8","LAXMI SURESH BAJANTRI","2BA25CS077"],["9","MAHALING ANAND TATTIMANI","2BA25CS078"],
+      ["10","MAHESH F CHANDARAGI","2BA25CS079"],["11","MALLIKA DALAWAI","2BA25CS080"],["12","MANASI M PATIL","2BA25CS081"],
+      ["13","MANJU HANAMANT IRANNAVAR","2BA25CS082"],["14","MANJULA GOLLARA","2BA25CS083"],["15","MEGHA YARAGATTI","2BA25CS085"],
+      ["16","MEGHANA MAHADEV HUNASHYAL","2BA25CS086"],["17","MOHAMMADAZIZ ABDULRAJAK KODAGALI","2BA25CS087"],["18","MOHAN M YARAGATTI","2BA25CS088"],
+      ["19","MUHAMMADZAID SARWAN","2BA25CS089"],["20","MUSA NABISAB TANKSALI","2BA25CS090"],["21","NARAYAN LAXANI","2BA25CS091"],
+      ["22","NETHRAVATI UDAYKUMAR HOSAMANI","2BA25CS092"],["23","NIDHI HANMANT VANTAGODI","2BA25CS093"],["24","NIJAMASAB RAHEMANSAB WALIKAR","2BA25CS094"],
+      ["25","NIKITA","2BA25CS095"],["26","NINGAMMA","2BA25CS096"],["27","PALLAVI","2BA25CS097"],
+      ["28","PALLAVI S BALABATTI","2BA25CS098"],["29","PAVITRA CHANNAPPA DESAI","2BA25CS099"],["30","PAVITRA SHEKAPPA PARVATI","2BA25CS100"],
+      ["31","POOJA SUBHASA CHAKRAMANI","2BA25CS101"],["32","PRACHI S KHAMITKAR","2BA25CS102"],["33","PRADHNYA PRAVEEN BIRADAR","2BA25CS103"],
+      ["34","PRADNYA NEELAKANTH BIJJARAGI","2BA25CS104"],["35","PRAGATI","2BA25CS105"],["36","PREMA WALIKAR","2BA25CS107"],
+      ["37","PRIYANKA MAHESH BETAGERI","2BA25CS108"],["38","PRIYANKA N KALASAPPANAVAR","2BA25CS109"],["39","PRUTHWI RAVINDRA SHETTENNAVAR","2BA25CS110"],
+      ["40","PUNEET G ANGADI","2BA25CS111"],["41","RACHANA SUNIL KOKARI","2BA25CS112"],["42","RADHA PAVADEPPA HALAGI","2BA25CS113"],
+      ["43","RADHIKA BATAKURKI","2BA25CS114"],["44","RAHUL KARANGLE","2BA25CS115"],["45","RAJEEV KALMESH KOTI","2BA25CS116"],
+      ["46","RAKSHITA","2BA25CS117"],["47","RAKSHITA BABUGOUDA MUDIGOUDRA","2BA25CS118"],["48","RAKSHITA G KULKARNI","2BA25CS119"],
+      ["49","RAKSHITA RAJANNA RODDA","2BA25CS120"],["50","RAKSHITA TALAWAR","2BA25CS121"],["51","RAMYA","2BA25CS122"],
+      ["52","RAVITEJA G M","2BA25CS123"],["53","REVANAGOUDA ADIVEPPAGOUDA PATIL","2BA25CS124"],["54","RITESH","2BA25CS125"],
+      ["55","RUDRESH GURUSIDDA KAMBLE","2BA25CS126"],["56","S SUPRITA RATHOD","2BA25CS127"],["57","SAHANA NINGAPPA YALIGAR","2BA25CS128"],
+      ["58","SAHANA RAJENDRA KAROSHI","2BA25CS129"],["59","SAKRAMMA RANGANAGOUDA HORAKERI","2BA25CS130"],["60","SAMARTH SWAMY","2BA25CS131"],
+      ["61","SAMEENA RAJESAB GADADINNI","2BA25CS132"],["62","SAMIKSHA HIREMATH","2BA25CS133"],["63","SANGEETA","2BA25CS134"],
+      ["64","SANJANA KAREPPA TEGGI","2BA25CS135"],["65","SANJANA KYADIGERI","2BA25CS136"]
+    ],
+    "C": [
+      ["1","SANJANA YAMANAPPA BAMMANAJOGI","2BA25CS137"],["2","SEEMA SATAVEERAPPA KUBASAD","2BA25CS138"],["3","SHIVANI NAGAPPA RUDAGI","2BA25CS139"],
+      ["4","SHRADDHA KULKARNI","2BA25CS141"],["5","SHREEDHAR DANAPPA KALYANI","2BA25CS142"],["6","SHREENIDHI KOTI","2BA25CS143"],
+      ["7","SHREYA GOVINDAPPA SIDDAPUR","2BA25CS145"],["8","SHREYA LAXMAN TASHILDAR","2BA25CS146"],["9","SHREYAS B ANGADI","2BA25CS147"],
+      ["10","SHREYAS MRUTYUNJAYA BALULMATH","2BA25CS148"],["11","SHRIKAR SURESH PATIL","2BA25CS149"],["12","SHWETA MUTTANNA BANNUR","2BA25CS151"],
+      ["13","SIDRAM BHANDI","2BA25CS152"],["14","SINCHANA S BUDIYAL","2BA25CS153"],["15","SOUBHAGYA HUGAR","2BA25CS154"],
+      ["16","SOUJANYA AWATI","2BA25CS155"],["17","SOUNDARYA MAHADEV SHINDHE","2BA25CS156"],["18","SRISTI BADIGER","2BA25CS159"],
+      ["19","SRUSHTI BABU KAMATE","2BA25CS160"],["20","SRUSHTI HIREMATH","2BA25CS161"],["21","SRUSHTI PRASANNA DESHPANDE","2BA25CS162"],
+      ["22","SRUSHTI RAJU KUDURE","2BA25CS163"],["23","SRUSHTI SAHEBGOUDA BIRADAR","2BA25CS164"],["24","SRUSHTI SHREESHALI YADAHALLI","2BA25CS165"],
+      ["25","SUJALA RATHOD","2BA25CS166"],["26","SUJAY SANGAM","2BA25CS167"],["27","SUKANYA KARADIGUDDA","2BA25CS168"],
+      ["28","SUNITA RAMAPPA NAYAKAR","2BA25CS169"],["29","SUPRIYA KULKARNI","2BA25CS170"],["30","SWATI RACHAYYA KUDALMATH","2BA25CS171"],
+      ["31","TASMIYA AHAMMAD YALIGAR","2BA25CS172"],["32","TEJASHWINI VEERAYYA HIREMATH","2BA25CS173"],["33","VAISHNAVI VITTAL SALUNKE","2BA25CS174"],
+      ["34","VANDANA MALLAPPA BAGENNAVAR","2BA25CS175"],["35","VARLAXMI PUJARI","2BA25CS176"],["36","VARSHA SIDDALINGAPPA ALLAGI","2BA25CS177"],
+      ["37","VENKATESH CHANDRASHEKAR PATIL","2BA25CS178"],["38","VIDYA GURUBASAYYA HIREMATH","2BA25CS179"],["39","VIJAYALAXMI MEGUR","2BA25CS180"],
+      ["40","VIJAYALAXMI SHIVANAND HIREKURABAR","2BA25CS181"],["41","VIJAYALAXMI SIDDAPPA CHIKKANAGOUDRA","2BA25CS182"],["42","VIJAYKUMAR MURAGAYYA PURANIKMATH","2BA25CS183"],
+      ["43","VIKAS GANGAVATI","2BA25CS184"],["44","VINAY MENASANGI","2BA25CS185"],["45","VINAY P BENDAWAD","2BA25CS186"],
+      ["46","VISHAL MAHASIDD TALAKADE","2BA25CS187"],["47","VISHWANATH B HANGARAGI","2BA25CS188"],["48","ABBUJAHEED SHAIKH","2026010901"],
+      ["49","ABHISHEK TOTAD","2026010334"],["50","ADITYASINGH ANILSINGH DODAMANI","2026010875"],["51","AKSHATA BASAYYA SANKINAMATH","2026010373"],
+      ["52","APOORVA GANGANAGOUDA PATIL","2026010349"],["53","HARISH LAXMAN BENNUR","2026010872"],["54","KESHAV KRISHNA GOTAGUNAKI","2026010897"],
+      ["55","LAXMI NAGESH GULEDAGUDDA","2026010362"],["56","PALLAVI SHRISHAIL DHABE","2026010332"],["57","PRADEEP PATTAR","2026010307"],
+      ["58","PRAKASH SHIVAPUTRA KADAPUR","2026010364"],["59","PRAVEEN SUBHAS HOSAMANI","2026010347"],["60","RADHA PRAKASH HIREHONNALLI","2026010342"],
+      ["61","RATNABAI BANASODE","2026010397"],["62","SAMARTH SHASHIKUMAR KERUR","2026010338"],["63","SANJANA KABADE","2026010389"],
+      ["64","SUPRIYA PARASHURAM PAWAR","2026010863"],["65","VAISHNAVI SABU KAMBAR","2026010380"]
+    ]
+  }
+};
+const COURSES = {
+  "1BMAM301C": { title: "MATHEMATICS FOR MECHANICAL ENGINEERING STREAM (ME, AU, IP)", branch: "ME, AU, IP", divs: ["A","B"] },
+  "1BMAS301C": { title: "MATHEMATICS FOR COMPUTER SCIENCE STREAM", branch: "CSE, ISE, AIML, BT", divs: ["A","B","C"] }
+};
+const ROWS = 70;
+let currentCourse = "1BMAM301C", currentDiv = "A", data = [];
+function storageKey(c, d){ return `bec_marks_preloaded_2026_${c}_${d}`; }
+function buildInitialRows(c, d){
+  const list = PRELOADED[c][d] || [], rows = [];
+  for(let i=0;i<ROWS;i++){
+    if(i<list.length) rows.push({roll:list[i][0],name:list[i][1],usn:list[i][2],cie1:"",cie2:"",assign:""});
+    else rows.push({roll:String(i+1),name:"",usn:"",cie1:"",cie2:"",assign:""});
+  }
+  return rows;
+}
+function onCourseChange(){
+  currentCourse = document.getElementById("courseSel").value;
+  document.getElementById("divSel").innerHTML = COURSES[currentCourse].divs.map(d=>`<option value="${d}">Division ${d} (${PRELOADED[currentCourse][d].length} enrolled)</option>`).join("");
+  currentDiv = COURSES[currentCourse].divs[0];
+  loadDivision();
+}
+function loadDivision(){
+  currentDiv = document.getElementById("divSel").value;
+  const cInfo = COURSES[currentCourse];
+  document.getElementById("metaBar").innerHTML = `<div><strong>Course:</strong> ${currentCourse} — ${cInfo.title}</div><div><strong>Branch:</strong> ${cInfo.branch} | <strong>Semester:</strong> III | <strong>Division:</strong> ${currentDiv}</div>`;
+  const saved = localStorage.getItem(storageKey(currentCourse, currentDiv));
+  data = saved ? JSON.parse(saved) : buildInitialRows(currentCourse, currentDiv);
+  renderTable();
+}
+function saveData(){ localStorage.setItem(storageKey(currentCourse, currentDiv), JSON.stringify(data)); }
+function computeRow(r){
+  const c1 = r.cie1===""?null:parseFloat(r.cie1), c2 = r.cie2===""?null:parseFloat(r.cie2), asgn = r.assign===""?null:parseFloat(r.assign);
+  const c1_20 = c1!==null&&!isNaN(c1)?+(c1/2).toFixed(1):null, c2_20 = c2!==null&&!isNaN(c2)?+(c2/2).toFixed(1):null;
+  const cieTot = (c1_20!==null||c2_20!==null)?+((c1_20||0)+(c2_20||0)).toFixed(1):null;
+  const grandTot = (cieTot!==null||(asgn!==null&&!isNaN(asgn)))?+((cieTot||0)+(asgn||0)).toFixed(1):null;
+  return {c1_20,c2_20,cieTot,grandTot};
+}
+function renderTable(){
+  let html="";
+  data.forEach((r,i)=>{
+    const {c1_20,c2_20,cieTot,grandTot}=computeRow(r);
+    const low = grandTot!==null && grandTot<20;
+    const statusHtml = grandTot===null?"":(low?`<span class="fail-badge">BELOW 20</span>`:`<span class="pass-badge">PASS</span>`);
+    html+=`<tr><td><strong>${r.roll}</strong></td>
+      <td class="name-col"><input type="text" value="${(r.name||"").replace(/"/g,'&quot;')}" oninput="updateField(${i},'name',this.value)"></td>
+      <td><input type="text" value="${(r.usn||"").replace(/"/g,'&quot;')}" oninput="updateField(${i},'usn',this.value)"></td>
+      <td><input type="number" min="0" max="40" step="0.5" value="${r.cie1}" oninput="updateField(${i},'cie1',this.value)"></td>
+      <td><input type="number" min="0" max="40" step="0.5" value="${r.cie2}" oninput="updateField(${i},'cie2',this.value)"></td>
+      <td class="calc-cell" id="c1_20_${i}">${c1_20??""}</td>
+      <td class="calc-cell" id="c2_20_${i}">${c2_20??""}</td>
+      <td class="calc-cell" id="cieTot_${i}">${cieTot??""}</td>
+      <td><input type="number" min="0" max="10" step="0.5" value="${r.assign}" oninput="updateField(${i},'assign',this.value)"></td>
+      <td class="total-cell ${low?'low-mark':''}" id="grand_${i}">${grandTot??""}</td>
+      <td id="stat_${i}">${statusHtml}</td></tr>`;
+  });
+  document.getElementById("tbody").innerHTML = html;
+  updateStats();
+}
+function updateField(i,f,v){
+  data[i][f]=v; saveData();
+  const {c1_20,c2_20,cieTot,grandTot}=computeRow(data[i]);
+  document.getElementById(`c1_20_${i}`).textContent=c1_20??"";
+  document.getElementById(`c2_20_${i}`).textContent=c2_20??"";
+  document.getElementById(`cieTot_${i}`).textContent=cieTot??"";
+  const g=document.getElementById(`grand_${i}`); g.textContent=grandTot??"";
+  const low=grandTot!==null&&grandTot<20; g.classList.toggle("low-mark",low);
+  document.getElementById(`stat_${i}`).innerHTML=grandTot===null?"":(low?`<span class="fail-badge">BELOW 20</span>`:`<span class="pass-badge">PASS</span>`);
+  updateStats();
+}
+function updateStats(){
+  let enrolled=0,entered=0,sum=0,max=-1,low=0;
+  data.forEach(r=>{
+    if(r.name.trim()!=="") enrolled++;
+    const {grandTot}=computeRow(r);
+    if(grandTot!==null){entered++;sum+=grandTot;if(grandTot>max)max=grandTot;if(grandTot<20)low++;}
+  });
+  document.getElementById("stEnrolled").textContent=enrolled;
+  document.getElementById("stEntered").textContent=entered;
+  document.getElementById("stAvg").textContent=entered?(sum/entered).toFixed(1):"—";
+  document.getElementById("stMax").textContent=entered?max.toFixed(1):"—";
+  document.getElementById("stLow").textContent=low;
+}
+function clearDivisionMarks(){
+  if(!confirm(`Clear CIE & Assignment marks for ${currentCourse} Division ${currentDiv}?`)) return;
+  data.forEach(r=>{r.cie1="";r.cie2="";r.assign="";});
+  saveData(); renderTable();
+}
+function exportCSV(){
+  const rows=[["Sl No","Name of the Student","USN No","CIE 1 (/40)","CIE 2 (/40)","CIE 1 (/20)","CIE 2 (/20)","CIE Total (/40)","Assignment (/10)","TOTAL (/50)","Status"]];
+  data.forEach(r=>{
+    const {c1_20,c2_20,cieTot,grandTot}=computeRow(r);
+    const status=grandTot===null?"":(grandTot<20?"BELOW 20":"PASS");
+    rows.push([r.roll,`"${(r.name||"").replace(/"/g,'""')}"`,r.usn,r.cie1,r.cie2,c1_20??"",c2_20??"",cieTot??"",r.assign,grandTot??"",status]);
+  });
+  const blob=new Blob([rows.map(e=>e.join(",")).join("\n")],{type:"text/csv;charset=utf-8;"});
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob);
+  a.download=`${currentCourse}_Div_${currentDiv}_Result_2026-27.csv`; a.click();
+}
+onCourseChange();
+</script>
+</body>
+</html>
